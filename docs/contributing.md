@@ -92,7 +92,8 @@ Work is split into milestones, one branch each, named like `m5c-docs`. A milesto
 1. Change `version` in `apps/agent/package.json` and `KIT_VERSION` in `install.sh` to the same value. A unit test fails if they differ.
 2. Write the release notes in `docs/releases/v<version>.md`. Without that file, GitHub writes notes from the merged pull requests.
 3. Merge to `main`.
-4. Push a tag named `v<version>`, for example `v0.9.1`, straight after the merge. The README installs with `install.sh` from `main`, which downloads the version in `KIT_VERSION`, so new installs fail until that release exists.
+4. Push a tag named `v<version>`, for example `v0.9.1`, straight after the merge, and wait for the Release workflow to publish it.
+5. Change the version in the install command in `README.md` and `docs/user-guide.md` (`.../starter-kit/v<version>/install.sh`) to the new tag, and commit that. The install command points at a tag, not at `main`, so it only ever downloads an installer whose release exists. Do this after the release is published, never in the same commit as the version bump. From 1.0.0 on, `releases/latest/download` could replace it if `install.sh` is published as a release asset.
 
 Versions are always plain `X.Y.Z`. Anything before 1.0.0 is published as a GitHub pre-release: GitHub never shows it as the latest release, and the dashboard offers it only to a server that is already on a version before 1.0.0. From 1.0.0 on, releases are full releases and servers are offered only those.
 

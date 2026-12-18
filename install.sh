@@ -2,7 +2,7 @@
 # Self-hosting starter kit installer for Ubuntu Server 24.04 (x86-64).
 # Safe to run again: running it a second time repairs a broken install.
 #
-#   curl -fsSL https://raw.githubusercontent.com/imtinkering/self-hosting-starter-kit/main/install.sh -o install.sh
+#   curl -fsSL https://raw.githubusercontent.com/imtinkering/self-hosting-starter-kit/v<version>/install.sh -o install.sh
 #   less install.sh   # optional: read it first
 #   sudo bash install.sh
 #
@@ -43,6 +43,20 @@ trap 'printf "\nSomething went wrong. The full log is in %s\n" "$LOG_FILE" >&2' 
 export DEBIAN_FRONTEND=noninteractive
 apt_install() { apt-get install -y -qq -o DPkg::Lock::Timeout=120 "$@" >/dev/null; }
 
+unused_space_hint() {
+  local root_dev lv_path vg free_kb
+  root_dev="$(findmnt -n -o SOURCE / 2>/dev/null || true)"
+  [ -n "$root_dev" ] || return 0
+  lv_path="$(lvs --noheadings -o lv_path "$root_dev" 2>/dev/null | tr -d ' ' || true)"
+  vg="$(lvs --noheadings -o vg_name "$root_dev" 2>/dev/null | tr -d ' ' || true)"
+  [ -n "$lv_path" ] && [ -n "$vg" ] || return 0
+  free_kb="$(vgs --noheadings --units k --nosuffix -o vg_free "$vg" 2>/dev/null | tr -d ' ' | cut -d. -f1 || true)"
+  case "$free_kb" in '' | *[!0-9]*) return 0 ;; esac
+  [ "$free_kb" -ge $((1024 * 1024)) ] || return 0
+  printf '\nThis disk has about %s GB that the system is not using yet. To give it to the system, run:\n\n  sudo lvextend -r -l +100%%FREE %s\n\nThen run this installer again.' \
+    "$((free_kb / 1024 / 1024))" "$lv_path"
+}
+
 preflight() {
   say "Checking this machine"
 
@@ -61,7 +75,7 @@ preflight() {
     [ "$mem_kb" -ge 3500000 ] || die "This machine has less than 4 GB of memory, which is the minimum."
     disk_kb="$(df --output=avail -k / | tail -n 1 | tr -d ' ')"
     [ "$disk_kb" -ge $((20 * 1024 * 1024)) ] ||
-      die "The system disk needs at least 20 GB free."
+      die "The system disk needs at least 20 GB free.$(unused_space_hint)"
   fi
 
   curl -fsS --max-time 20 -o /dev/null https://download.docker.com/linux/ubuntu/gpg ||

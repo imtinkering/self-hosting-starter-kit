@@ -416,7 +416,7 @@ Every pull request runs unit tests, and every release candidate runs a full inst
 | UI | Playwright against a mocked API | Wizard, service cards, logs view, storage flows | Every PR |
 | Full install | GitHub Actions + QEMU or Multipass VM with 2 extra virtual disks | `install.sh`, wizard via Playwright, install all services, health checks pass, mount and format a disk | Nightly and before release |
 | Upgrade | Same VM, install previous release then update | Kit and service updates, rollback on failed health check | Before release |
-| Hardware | Manual checklist on an Intel N100 mini PC | Quick Sync transcoding, Immich ML, USB drive unplug and replug | Before release |
+| Hardware | Manual checklist on real hardware | Quick Sync transcoding, Immich ML, USB drive unplug and replug | Before release |
 
 **Manual release checklist** covers phone apps (Jellyfin, Immich, Nextcloud, a Subsonic client) connecting over Tailscale from mobile data, and a reboot with a USB drive disconnected.
 

@@ -25,6 +25,8 @@ jobs:
         run: bash test/release-signing.sh
       - name: Root scripts never write through a planted symlink
         run: bash test/root-writes.sh
+      - name: The installer points at unused disk space
+        run: bash test/installer-hints.sh
       - name: Dashboard UI tests (API mocked in the browser)
         run: |
           pnpm --filter @selfhost/web exec playwright install --with-deps chromium

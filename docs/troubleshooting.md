@@ -80,7 +80,7 @@ The installer is safe to run again, and running it a second time repairs most ha
 
 ### The system disk needs at least 20 GB free
 
-With its standard settings, the Ubuntu Server installer often uses only part of the disk for the system and leaves the rest unused. Check how much space the system has, and whether there is unused space next to it:
+With its standard settings, the Ubuntu Server installer often uses only part of the disk for the system and leaves the rest unused. When the installer stops for this reason and finds unused space, it prints the `lvextend` command to run. If it did not, check how much space the system has, and whether there is unused space next to it:
 
 ```bash
 df -h /

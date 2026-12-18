@@ -18,7 +18,8 @@ Each session updates this file before opening its pull request. Newest entry fir
 | M5c User guide and troubleshooting docs | Done, docs reviewed and merged by the owner. M5 is closed | `m5c-docs` (PR 10) |
 | M6a Hardening before the security review | Built: signed releases, pinned Node checksum, disk identity check before erasing, uninstall keeps files on drives. Release key made by the owner (public key committed, `RELEASE_SIGNING_KEY` secret set). All CI gates pass, including the changed `storage-gate` and `kit-update-gate`. Merged | `m6a-hardening` (PR 11) |
 | M6b Security review and first pre-release | Built: security review of the agent (`docs/security-review.md`, 17 findings, 6 fixed), dashboard offers betas to beta servers, docs links point at the version tag, version 0.9.0 and its release notes. Done: all CI gates passed, `v0.9.0` published as a pre-release and checked with `check-release.sh`, and installed by the owner on a fresh Ubuntu 24.04 VM with the README command | `m6b-security-review` (PR 12) |
-| M6 Beta to 1.0 | In progress (M6c next) | |
+| M6c Hardware testing | Done. Tested by hand on a Lenovo Yoga 720 converted to a server, and everything worked | |
+| M6 Beta to 1.0 | In progress (M6d next) | |
 
 ## Next up
 
@@ -34,7 +35,7 @@ M4 is split into three sub-milestones, run in order, each on its own branch and 
 - M6 is split into sub-milestones, run in order, each in its own session, branch and PR (the M6 exit gate is 1.0 released):
   - M6a: done, merged (PR 11). Signed releases, pinned Node checksum, `diskId` check on `disk.format`, `uninstall.sh` stops at mounts.
   - M6b: done, merged (PR 12). Security review of the agent with fixes, `v0.9.0` published as a GitHub pre-release (versions before 1.0.0 always are) and installed on a fresh VM, docs links at the version tag. The repository is now public.
-  - M6c: hardware testing on an Intel N100 mini PC (by hand), capturing the screenshots on the way.
+  - M6c: done. Hardware testing by hand on a Lenovo Yoga 720 converted to a server.
   - M6d: public beta, fixes from feedback, tag 1.0.
 
 ## Later
@@ -45,13 +46,11 @@ Ideas and follow-ups found during work that are outside the current milestone.
 - Docs: the links in `install.sh` and the dashboard point at the installed version's tag (M6b), so they do not work for a version whose tag has not been pushed yet, for example a local build.
 - Docs: the Nextcloud admin password reset and the "untrusted domain" fix use `docker exec ... php occ` from the terminal, because there is no dashboard action for them. A "Reset the Nextcloud password" action would remove the need.
 - Docs: the user guide tells people to add themselves to the `selfhost` group to copy files in over SFTP. A Samba share (mentioned in a comment in `install.sh`) would be easier but is not in v1.
-- Release steps are in `docs/contributing.md` (Releasing). The workflow has never run on a real tag; `v0.9.0` will be the first.
-- The README installs with `install.sh` from `main`. Between merging a version bump and pushing its tag, new installs fail because the release does not exist yet. Pointing the README at the latest release's `install.sh` would close that gap.
+- Release steps are in `docs/contributing.md` (Releasing). The install command in the README and user guide points at a release tag and is bumped after each release is published.
 - Security review (M6b), SR-4: the agent socket's group is also the group that may write to `/srv`, so adding an account for file copying also lets it manage the server. A separate group for the socket, given only to the dashboard container (`group_add`), would split them. It touches `install.sh`, the dashboard compose file and `apply-update.sh` (existing servers need the group made during the update), so it needs its own change and a run of `kit-update-gate`.
 - Security review (M6b), SR-10: the app containers run with their images' default privileges. Adding `no-new-privileges` and dropping capabilities per image needs testing on real hardware (Nextcloud and Postgres start as root and switch user).
 - Security review (M6b), SR-2: `folder.assign` checks for symlinks just before it mounts. An app that swaps a folder for a link in that moment is not caught. Mounting the drive with `nosymfollow` would close it but may break symlinks that people keep in their libraries.
 - Security review (M6b): the symlink tests (`host.test.ts`, `cli.test.ts`, `test/root-writes.sh`) need Linux and skip on Windows. They run in the CI `check` job.
-- Installer: the 20 GB free check stops on a fresh Ubuntu Server whose default LVM layout left most of the disk unused. The installer could notice free space in the volume group and say so, instead of only pointing at the troubleshooting page.
 - Release signing has one key and no expiry. Replacing it means shipping the new public key in a release signed with the old one (see `docs/contributing.md`). If the key leaks, existing servers cannot be moved to a new key safely through `kit.update`; they need the new installer run by hand.
 - `NODE_SHA256` in `install.sh` must change whenever `NODE_VERSION` does. It was copied from nodejs.org's `SHASUMS256.txt` for 22.23.3; checking that file's GPG signature against the Node release keys would make the pin stronger. Kit updates keep the bundled Node as it is (see below), so this only affects new installs.
 - Kit updates keep the bundled Node runtime as it is. A release that needs a newer Node would need `kit.update` (or `apply-update.sh`) to install it first.
@@ -72,7 +71,7 @@ Ideas and follow-ups found during work that are outside the current milestone.
 - A failed install or start is remembered only in memory, so a dashboard restart clears the red card. The audit log keeps the history.
 - The dashboard image is built on the server during install (it runs `npm install` for two native modules). A release workflow could publish a prebuilt image instead, which would also pin it by digest.
 - `test/vm/m2-gate-inner.sh` has no Multipass wrapper. The browser part of the gate runs in CI only.
-- Immich machine learning has no Intel GPU (OpenVINO) build. Add it back, with a digest, when upstream publishes one for the pinned release and it can be tested on an Intel N100 (M6).
+- Immich machine learning has no Intel GPU (OpenVINO) build. Add it back, with a digest, when upstream publishes one for the pinned release and it can be tested on real hardware. Checked on 2026-12-18: `immich-machine-learning:v3.4.2-openvino` still returns 404 on ghcr.io.
 - Nextcloud only reads `NEXTCLOUD_TRUSTED_DOMAINS` on its first start. M4b adds the Tailscale name with `occ` when addresses are published. A LAN address that changes later is still not added.
 - Remote access: the server's Tailscale name cannot be changed from the dashboard after connecting (turn remote access off and on again), and the Remote access page does not show which devices are on the tailnet.
 - Remote access: Tailscale login uses `tailscale up` without an auth key by design, so the sign-in page is the only way in. A headless setup with a key would need a new action.
@@ -105,10 +104,17 @@ Template for each entry:
 - Next:
 -->
 
+### 2026-12-18: M6c Hardware testing, install gap and low-space message
+- Built: (1) The README and user guide install command now download `install.sh` from the release tag (`.../starter-kit/v0.9.1/install.sh`) instead of `main`, so a version bump merged before its tag is pushed can no longer break new installs. `docs/contributing.md` has a new release step: change that version after the release is published, in its own commit. (2) When the system disk has less than 20 GB free, the installer (`unused_space_hint` in `install.sh`) looks, read-only, at the root volume group and, if 1 GB or more is unused, prints the exact `lvextend -r -l +100%FREE` command for the root volume. Anything else (not LVM, a full volume group, odd output) keeps the plain message. New `test/installer-hints.sh`, run in the CI `check` job, uses stand-ins for `findmnt`, `lvs` and `vgs`.
+- Decisions made (and why): the install command points at the tag, not at a release asset or `releases/latest`, because the tag already exists and needs no change to the release workflow, and GitHub's `latest` skips pre-releases, so it would return 404 until 1.0. The hint only reads; it never changes the disk.
+- Not tested / needs the owner to check: M6c was run by hand by the owner on a Lenovo Yoga 720 converted to a server, and everything worked smoothly. The hint was tested only against stand-in commands, not on a real LVM machine, and the `v0.9.1` tag URL was checked for a 200 response only.
+- Known issues: the `v0.9.1` installer still has the old repository owner name in its own download address, which GitHub redirects. The version in the docs' install command has to be bumped by hand after each release.
+- Next: M6d, the public beta.
+
 ### 2026-11-25: 0.9.1 install button fix
 - Built: service status now carries `installed` (from the agent's container state), so a failed install or start no longer hides Install. Before, any status except `not_installed` counted as installed, and a failed attempt shows as `error`. Used by the Home and service pages. Version 0.9.1 and `docs/releases/v0.9.1.md`. New API test and updated Playwright mocks.
 - Not tested / needs the owner to check: lint, type check, format and unit tests pass; Playwright and a real server were not run. After the tag, check the dashboard offers the update to a 0.9.0 server, and find out why the first Nextcloud install failed.
-- Next: M6c hardware testing on an Intel N100 mini PC.
+- Next: M6c hardware testing.
 
 ### 2026-11-24: M6b Security review and first pre-release
 - Built: (1) Security review of the agent, `install.sh`, `uninstall.sh` and `deploy/`, written up in `docs/security-review.md`. Fixed:
@@ -141,7 +147,7 @@ Template for each entry:
   - The footer links and the Settings page version on the installed VM were not reported back.
   - The dashboard's pre-release check against the real GitHub API is covered only by unit tests. It can be seen working once 0.9.1 exists.
 - Known issues: see the security review items and the README install gap under Later.
-- Next: M6c hardware testing on an Intel N100 mini PC.
+- Next: M6c hardware testing.
 
 ### 2026-11-24: M6a Hardening before the security review
 - Built: (1) Signed releases. `scripts/package-release.sh` signs the `.sha256` file with an Ed25519 key (`.sha256.sig`, base64). `install.sh` checks it with `openssl` (`verify_release`) and the agent with Node's `crypto` (`apps/agent/src/release-key.ts`) before trusting the checksum. Both refuse a missing, wrong or foreign signature and a checksum for another file name, and refuse everything while the built-in public key is empty. `release.yml` signs with the `RELEASE_SIGNING_KEY` secret and then runs `scripts/check-release.sh`, which uses `install.sh`'s own `verify_release` and key. `scripts/new-release-key.sh` makes a key and writes the public half into both places. `test/release-signing.sh` (CI `check` job) covers the installer side; `kit-update-gate` now signs with a throwaway key and checks that releases signed by another key, or not signed, are refused. (2) `install.sh` pins Node by `NODE_SHA256` instead of trusting `SHASUMS256.txt` from the same server. (3) `disk.list` returns a `diskId` (hash of serial, WWN, model, size) and the serial; the dashboard sends the `diskId` the user saw with `disk.format`, and the agent re-reads lsblk and refuses with "nothing was erased" if it changed. The erase dialog shows the serial number. `storage-gate` checks a wrong id is refused and the disk left as it was. (4) `uninstall.sh` deletes media with `rm --one-file-system` and lists the folders on drives that it kept; deleting settings also disables and removes the kit's mount units. `storage-gate` now runs uninstall with media deletion (drive files kept, system disk files gone) and then with settings deletion too (units gone, files still on the drive). Lint, format check, type check, 306 unit tests and 56 Playwright tests pass, and `test/release-signing.sh` passes locally (Git Bash, OpenSSL 3.5).
